@@ -9,6 +9,8 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 @Getter
@@ -32,6 +34,7 @@ public class User {
     private String role;       // admin, faculty, student, reviewer
     private String department;
     private String status;     // active, inactive
+    private List<String> savedPaperIds = new ArrayList<>();
     private LocalDateTime createdAt = LocalDateTime.now();
 
     public User(String name, String mail, String password, String role, String department, String status) {
