@@ -1,8 +1,8 @@
-package com.rpmp.paper;
+package com.rubixresearch.paper;
 
-import com.rpmp.paper.dto.PaperRequestDTO;
-import com.rpmp.paper.dto.PaperResponseDTO;
-import com.rpmp.exception.ResourceNotFoundException;
+import com.rubixresearch.paper.dto.PaperRequestDTO;
+import com.rubixresearch.paper.dto.PaperResponseDTO;
+import com.rubixresearch.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;

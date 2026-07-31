@@ -1,4 +1,4 @@
-package com.rpmp.paper.dto;
+package com.rubixresearch.paper.dto;
 
 import java.time.LocalDateTime;
 import java.util.List;

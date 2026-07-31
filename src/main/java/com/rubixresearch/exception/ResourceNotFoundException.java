@@ -1,4 +1,4 @@
-package com.rpmp.exception;
+package com.rubixresearch.exception;
 
 public class ResourceNotFoundException extends RuntimeException {
     public ResourceNotFoundException(String message) {

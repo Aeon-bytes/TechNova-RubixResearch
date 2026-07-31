@@ -1,4 +1,4 @@
-package com.rpmp.users.dto;
+package com.rubixresearch.users.dto;
 
 import java.time.LocalDateTime;
 

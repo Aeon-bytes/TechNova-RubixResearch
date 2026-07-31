@@ -1,4 +1,4 @@
-package com.rpmp.paper;
+package com.rubixresearch.paper;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;

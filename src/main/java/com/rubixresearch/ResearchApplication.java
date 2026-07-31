@@ -1,13 +1,13 @@
-package com.rpmp;
+package com.rubixresearch;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class RPMPApplication {
+public class ResearchApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(RPMPApplication.class, args);
+        SpringApplication.run(ResearchApplication.class, args);
     }
 
 }

@@ -1,7 +1,7 @@
-package com.rpmp.users;
+package com.rubixresearch.users;
 
-import com.rpmp.users.dto.UserRequestDTO;
-import com.rpmp.users.dto.UserResponseDTO;
+import com.rubixresearch.users.dto.UserRequestDTO;
+import com.rubixresearch.users.dto.UserResponseDTO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;

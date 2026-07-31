@@ -1,4 +1,4 @@
-package com.rpmp.paper.dto;
+package com.rubixresearch.paper.dto;
 
 import jakarta.validation.constraints.NotBlank;
 

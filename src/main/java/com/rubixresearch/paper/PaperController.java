@@ -1,7 +1,7 @@
-package com.rpmp.paper;
+package com.rubixresearch.paper;
 
-import com.rpmp.paper.dto.PaperRequestDTO;
-import com.rpmp.paper.dto.PaperResponseDTO;
+import com.rubixresearch.paper.dto.PaperRequestDTO;
+import com.rubixresearch.paper.dto.PaperResponseDTO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;

@@ -1,4 +1,4 @@
-package com.rpmp.exception;
+package com.rubixresearch.exception;
 
 import java.time.LocalDateTime;
 

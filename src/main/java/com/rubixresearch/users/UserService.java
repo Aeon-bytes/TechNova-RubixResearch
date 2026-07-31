@@ -1,8 +1,8 @@
-package com.rpmp.users;
+package com.rubixresearch.users;
 
-import com.rpmp.exception.ResourceNotFoundException;
-import com.rpmp.users.dto.UserRequestDTO;
-import com.rpmp.users.dto.UserResponseDTO;
+import com.rubixresearch.exception.ResourceNotFoundException;
+import com.rubixresearch.users.dto.UserRequestDTO;
+import com.rubixresearch.users.dto.UserResponseDTO;
 import org.springframework.stereotype.Service;
 
 import java.util.List;

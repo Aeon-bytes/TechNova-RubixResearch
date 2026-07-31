@@ -1,4 +1,4 @@
-package com.rpmp.users;
+package com.rubixresearch.users;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -26,7 +26,9 @@ public class User {
     @Email
     private String mail;
 
+    @NotBlank
     private String password;
+
     private String role;       // admin, faculty, student, reviewer
     private String department;
     private String status;     // active, inactive
