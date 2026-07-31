@@ -1,0 +1,6 @@
+{
+  "name": "Rubix Research",
+  "description": "Academic Research Management platform for organizing, searching, citing, and analyzing scientific papers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
