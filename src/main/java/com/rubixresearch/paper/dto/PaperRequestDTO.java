@@ -1,6 +1,7 @@
 package com.rubixresearch.paper.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 import java.util.List;
 
@@ -11,5 +12,6 @@ public record PaperRequestDTO(
         String abstracts,
         List<String> keywords,
         String description,
+        @Pattern(regexp = "PENDING|APPROVED|REJECTED|CHANGES_REQUESTED", message = "must be PENDING, APPROVED, REJECTED, or CHANGES_REQUESTED")
         String status
 ) {}

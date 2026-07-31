@@ -8,6 +8,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -28,6 +29,8 @@ public class Paper {
     private List<String> keywords;
     private String description;
     private String status;       // pending, approved, rejected
+    private List<String> assignedReviewerIds = new ArrayList<>();
+    private List<PaperReview> reviews = new ArrayList<>();
     private LocalDateTime uploadDate = LocalDateTime.now();
 
     public Paper(String title, String author, String abstracts, List<String> keywords, String description, String status) {
