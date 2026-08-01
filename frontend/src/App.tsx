@@ -61,6 +61,15 @@ export default function App() {
   // Modals
   const [showNewResearchModal, setShowNewResearchModal] = useState(false);
 
+  const isAdmin = currentUser?.role?.toUpperCase() === 'ADMIN';
+
+  // Guard analytics and roles views for Admin only
+  useEffect(() => {
+    if (currentUser && !isAdmin && (activeView === 'analytics' || activeView === 'assign_role')) {
+      setActiveView('dashboard');
+    }
+  }, [currentUser, isAdmin, activeView]);
+
   // Load Data from Backend MongoDB Database
   const loadBackendData = useCallback(async () => {
     if (!currentUser) return;
@@ -80,7 +89,7 @@ export default function App() {
         setSelectedPaper(mappedPapers[0]);
       }
 
-      // Fetch team members if Admin or Staff
+      // Fetch user records from MongoDB
       const fetchedMembers = await fetchTeamMembersApi(currentUser.token);
       if (fetchedMembers.length > 0) {
         setMembers(fetchedMembers);
@@ -109,12 +118,17 @@ export default function App() {
   const filteredPapers = useMemo(() => {
     return papers
       .filter((paper) => {
+        // Personal Library View Filter: only show bookmarked papers
+        if (activeView === 'library' && !paper.isBookmarked) {
+          return false;
+        }
+
         // Tag Filter
         if (selectedTag !== 'All' && !paper.tags.includes(selectedTag)) {
           return false;
         }
 
-        // Search Query
+        // Search Query Filter
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
           const matchTitle = paper.title.toLowerCase().includes(q);
@@ -132,7 +146,7 @@ export default function App() {
         if (sortBy === 'title') return a.title.localeCompare(b.title);
         return 0;
       });
-  }, [papers, searchQuery, selectedTag, sortBy]);
+  }, [papers, activeView, searchQuery, selectedTag, sortBy]);
 
   // Actions: Personal Library Save / Unsave synchronized with MongoDB database
   const handleToggleBookmark = async (paperId: string) => {
@@ -157,7 +171,7 @@ export default function App() {
       }
     } catch (e) {
       console.error('Failed to sync personal library with database:', e);
-      // Revert if error
+      // Revert if network error
       setPapers((prev) =>
         prev.map((p) => (p.id === paperId ? { ...p, isBookmarked: currentlySaved } : p))
       );
@@ -168,10 +182,32 @@ export default function App() {
     setPapers((prev) => [newPaper, ...prev]);
   };
 
-  const handleUpdateRole = (memberId: string, newRole: TeamMember['role']) => {
+  const handleUpdateRole = async (memberId: string, newRole: TeamMember['role']) => {
     setMembers((prev) =>
       prev.map((m) => (m.id === memberId ? { ...m, role: newRole } : m))
     );
+    try {
+      const BACKEND_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+      const authToken = currentUser?.token || localStorage.getItem('rubix_auth_token');
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (authToken) {
+        headers['Authorization'] = authToken.startsWith('Bearer ') ? authToken : `Bearer ${authToken}`;
+      }
+
+      await fetch(`${BACKEND_BASE}/api/v1/users/${memberId}/role?role=${newRole}`, {
+        method: 'PATCH',
+        headers,
+      }).catch(() => {
+        return fetch(`/api/v1/users/${memberId}/role?role=${newRole}`, {
+          method: 'PATCH',
+          headers,
+        });
+      });
+    } catch (e) {
+      console.error('Failed to update role in DB:', e);
+    }
   };
 
   const handleInviteMember = (newMember: Omit<TeamMember, 'id'>) => {
@@ -211,6 +247,19 @@ export default function App() {
       console.error('LocalStorage remove error:', e);
     }
     setActiveView('login');
+  };
+
+  const handleSaveUser = (updated: Partial<User>) => {
+    setCurrentUser((prev) => {
+      if (!prev) return null;
+      const updatedUser = { ...prev, ...updated };
+      try {
+        localStorage.setItem('rubix_auth_user', JSON.stringify(updatedUser));
+      } catch (e) {
+        console.error('LocalStorage update error:', e);
+      }
+      return updatedUser;
+    });
   };
 
   return (
@@ -275,7 +324,9 @@ export default function App() {
                     {activeView === 'library' ? 'Personal Library' : 'Research Dashboard'}
                   </h1>
                   <p className="font-sans text-xs md:text-sm text-slate-600">
-                    Welcome, {currentUser?.name || 'Researcher'}. Reviewing repository papers from backend database.
+                    {activeView === 'library'
+                      ? 'Your saved research papers from the backend database.'
+                      : `Welcome, ${currentUser?.name || 'Researcher'}. Reviewing repository papers from backend database.`}
                   </p>
                 </div>
 
@@ -413,28 +464,50 @@ export default function App() {
               ) : (
                 <div className="space-y-6 pb-20">
                   {filteredPapers.length === 0 ? (
-                    <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3 shadow-xs">
-                      <span className="material-symbols-outlined text-4xl text-slate-400">
-                        folder_open
-                      </span>
-                      <h3 className="font-bold text-base text-slate-800">
-                        No manuscripts found in database
-                      </h3>
-                      <p className="text-xs text-slate-500 font-sans">
-                        There are currently no papers matching your search query or stored in the database.
-                      </p>
-                      <button
-                        onClick={() => {
-                          setSearchQuery('');
-                          setSelectedTag('All');
-                          setSortBy('default');
-                          loadBackendData();
-                        }}
-                        className="mt-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold uppercase tracking-wider hover:bg-blue-700 cursor-pointer shadow-xs"
-                      >
-                        Refresh Database
-                      </button>
-                    </div>
+                    activeView === 'library' ? (
+                      /* Empty Personal Library State */
+                      <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3 shadow-xs">
+                        <span className="material-symbols-outlined text-4xl text-purple-600">
+                          bookmark_border
+                        </span>
+                        <h3 className="font-bold text-base text-slate-800">
+                          Your Personal Library is empty
+                        </h3>
+                        <p className="text-xs text-slate-500 font-sans max-w-md mx-auto">
+                          You haven't saved any research papers to your personal library yet. Browse the dashboard and click the bookmark button on any paper to save it here.
+                        </p>
+                        <button
+                          onClick={() => setActiveView('dashboard')}
+                          className="mt-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold uppercase tracking-wider hover:bg-blue-700 cursor-pointer shadow-xs"
+                        >
+                          Browse Dashboard
+                        </button>
+                      </div>
+                    ) : (
+                      /* Empty Dashboard State */
+                      <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3 shadow-xs">
+                        <span className="material-symbols-outlined text-4xl text-slate-400">
+                          folder_open
+                        </span>
+                        <h3 className="font-bold text-base text-slate-800">
+                          No manuscripts found in database
+                        </h3>
+                        <p className="text-xs text-slate-500 font-sans">
+                          There are currently no papers matching your search query or stored in the database.
+                        </p>
+                        <button
+                          onClick={() => {
+                            setSearchQuery('');
+                            setSelectedTag('All');
+                            setSortBy('default');
+                            loadBackendData();
+                          }}
+                          className="mt-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold uppercase tracking-wider hover:bg-blue-700 cursor-pointer shadow-xs"
+                        >
+                          Refresh Database
+                        </button>
+                      </div>
+                    )
                   ) : (
                     filteredPapers.map((paper) => (
                       <PaperCard
@@ -462,11 +535,11 @@ export default function App() {
             />
           )}
 
-          {/* ANALYTIC PANEL VIEW */}
-          {activeView === 'analytics' && <AnalyticPanel papers={papers} />}
+          {/* ANALYTIC PANEL VIEW (ADMIN ONLY) */}
+          {activeView === 'analytics' && isAdmin && <AnalyticPanel papers={papers} />}
 
-          {/* ASSIGN ROLE VIEW */}
-          {activeView === 'assign_role' && (
+          {/* ROLES VIEW (ADMIN ONLY) */}
+          {activeView === 'assign_role' && isAdmin && (
             <AssignRoleView
               members={members}
               onUpdateMemberRole={handleUpdateRole}
@@ -478,9 +551,7 @@ export default function App() {
           {activeView === 'settings' && (
             <SettingsModal
               currentUser={currentUser}
-              onSaveUser={(updated) =>
-                setCurrentUser((prev) => (prev ? { ...prev, ...updated } : prev))
-              }
+              onSaveUser={handleSaveUser}
             />
           )}
         </main>

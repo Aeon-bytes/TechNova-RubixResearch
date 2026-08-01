@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { User } from '../types';
+import { updateUserProfileApi } from '../api/paperApi';
 
 interface SettingsModalProps {
   currentUser: User | null;
@@ -7,17 +8,43 @@ interface SettingsModalProps {
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ currentUser, onSaveUser }) => {
-  const [name, setName] = useState(currentUser?.name || 'Dr. Elena Rostova');
+  const [name, setName] = useState(currentUser?.name || 'Researcher');
   const [department, setDepartment] = useState(currentUser?.department || 'Department of Physics');
-  const [role, setRole] = useState(currentUser?.role || 'Senior Researcher');
+  const [role, setRole] = useState(currentUser?.role || 'STUDENT');
   const [emailNotifs, setEmailNotifs] = useState(true);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onSaveUser({ name, department, role });
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 2000);
+    setError(null);
+    setLoading(true);
+
+    try {
+      if (currentUser?.userId || currentUser?.id) {
+        const uId = currentUser.userId || currentUser.id;
+        await updateUserProfileApi(
+          uId,
+          {
+            name: name.trim(),
+            mail: currentUser.email,
+            role: role.trim().toUpperCase(),
+            department: department.trim(),
+            status: 'active',
+          },
+          currentUser.token
+        );
+      }
+      onSaveUser({ name, department, role: role.toUpperCase() });
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 3000);
+    } catch (err: any) {
+      console.error('Failed to update settings in DB:', err);
+      setError(err?.message || 'Failed to save settings to database');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -27,7 +54,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ currentUser, onSav
           Department & User Settings
         </h1>
         <p className="text-xs md:text-sm text-slate-600">
-          Manage your institutional identity, department affiliation, and notification preferences.
+          Manage your institutional identity, department affiliation, and notification preferences stored in database.
         </p>
       </div>
 
@@ -36,7 +63,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ currentUser, onSav
           {savedSuccess && (
             <div className="p-3 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg flex items-center gap-2 font-bold text-xs">
               <span className="material-symbols-outlined text-base text-emerald-600">check_circle</span>
-              Settings successfully saved!
+              Settings successfully saved to database!
+            </div>
+          )}
+
+          {error && (
+            <div className="p-3 bg-red-50 text-red-800 border border-red-200 rounded-lg flex items-center gap-2 font-bold text-xs">
+              <span className="material-symbols-outlined text-base text-red-600">error</span>
+              {error}
             </div>
           )}
 
@@ -61,13 +95,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ currentUser, onSav
           </div>
 
           <div>
-            <label className="block uppercase tracking-wider text-[10px] font-bold text-slate-700 mb-1">Role Title</label>
-            <input
-              type="text"
+            <label className="block uppercase tracking-wider text-[10px] font-bold text-slate-700 mb-1">Academic Role</label>
+            <select
               value={role}
               onChange={(e) => setRole(e.target.value)}
               className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:ring-2 focus:ring-blue-500"
-            />
+            >
+              <option value="STUDENT">Student / PhD Candidate</option>
+              <option value="STAFF">Academic Staff / Researcher</option>
+              <option value="ADMIN">Administrator / Lab Manager</option>
+            </select>
           </div>
 
           <div className="pt-2 border-t border-slate-100">
@@ -87,9 +124,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ currentUser, onSav
           <div className="pt-4 flex justify-end">
             <button
               type="submit"
-              className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-xs font-bold uppercase tracking-wider hover:bg-blue-700 transition-colors cursor-pointer shadow-xs"
+              disabled={loading}
+              className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-xs font-bold uppercase tracking-wider hover:bg-blue-700 transition-colors cursor-pointer shadow-xs disabled:opacity-50 flex items-center gap-2"
             >
-              Save Changes
+              {loading ? (
+                <>
+                  <span className="material-symbols-outlined animate-spin text-base">progress_activity</span>
+                  Saving to Database...
+                </>
+              ) : (
+                'Save Changes'
+              )}
             </button>
           </div>
         </form>

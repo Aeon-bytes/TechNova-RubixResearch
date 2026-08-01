@@ -165,9 +165,9 @@ export const PaperDetailView: React.FC<PaperDetailViewProps> = ({
               </div>
 
               <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                <dt className="text-slate-500 font-medium">DOI</dt>
+                <dt className="text-slate-500 font-medium">Paper ID</dt>
                 <dd className="font-mono text-blue-600 text-[11px] truncate max-w-36">
-                  {paper.doi}
+                  {paper.id}
                 </dd>
               </div>
 

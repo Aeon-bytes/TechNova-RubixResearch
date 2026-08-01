@@ -15,7 +15,7 @@ export const AssignRoleView: React.FC<AssignRoleViewProps> = ({
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
-  const [newRole, setNewRole] = useState<TeamMember['role']>('Postdoc Fellow');
+  const [newRole, setNewRole] = useState<TeamMember['role']>('STUDENT');
   const [newDept, setNewDept] = useState('Department of Physics');
 
   const handleInviteSubmit = (e: React.FormEvent) => {
@@ -29,7 +29,7 @@ export const AssignRoleView: React.FC<AssignRoleViewProps> = ({
       department: newDept,
       papersCount: 0,
       joinedDate: new Date().toISOString().split('T')[0],
-      status: 'Invited',
+      status: 'Active',
     });
 
     setNewName('');
@@ -43,10 +43,10 @@ export const AssignRoleView: React.FC<AssignRoleViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-extrabold text-2xl md:text-3xl text-slate-900 mb-1 tracking-tight">
-            Team Roles & Permissions
+            Roles & User Management
           </h1>
           <p className="text-xs md:text-sm text-slate-600">
-            Manage research lab staff, postdoc fellows, and collaborators in the Department of Physics.
+            View all registered users across departments and manage system role permissions.
           </p>
         </div>
 
@@ -55,7 +55,7 @@ export const AssignRoleView: React.FC<AssignRoleViewProps> = ({
           className="py-2.5 px-4 bg-blue-600 text-white rounded-lg text-xs font-bold uppercase tracking-wider hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 shadow-xs shrink-0 cursor-pointer"
         >
           <span className="material-symbols-outlined text-lg">person_add</span>
-          Invite Team Member
+          Invite User
         </button>
       </div>
 
@@ -65,9 +65,9 @@ export const AssignRoleView: React.FC<AssignRoleViewProps> = ({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                <th className="py-3.5 px-6">Researcher</th>
+                <th className="py-3.5 px-6">User</th>
                 <th className="py-3.5 px-6">Department</th>
-                <th className="py-3.5 px-6">Role</th>
+                <th className="py-3.5 px-6">Assigned Role</th>
                 <th className="py-3.5 px-6">Saved Papers</th>
                 <th className="py-3.5 px-6">Status</th>
                 <th className="py-3.5 px-6 text-right">Actions</th>
@@ -77,7 +77,7 @@ export const AssignRoleView: React.FC<AssignRoleViewProps> = ({
               {members.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-slate-400 text-xs">
-                    No team member records available.
+                    No user records stored in database.
                   </td>
                 </tr>
               ) : (
@@ -90,17 +90,15 @@ export const AssignRoleView: React.FC<AssignRoleViewProps> = ({
                     <td className="py-4 px-6 text-slate-700 font-medium">{member.department}</td>
                     <td className="py-4 px-6">
                       <select
-                        value={member.role}
+                        value={member.role?.toUpperCase()}
                         onChange={(e) =>
                           onUpdateMemberRole(member.id, e.target.value as TeamMember['role'])
                         }
-                        className="px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                        className="px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                       >
-                        <option value="Senior Researcher">Senior Researcher</option>
-                        <option value="Postdoc Fellow">Postdoc Fellow</option>
-                        <option value="PhD Candidate">PhD Candidate</option>
-                        <option value="Lab Manager">Lab Manager</option>
-                        <option value="External Collaborator">External Collaborator</option>
+                        <option value="STUDENT">STUDENT (Student Researcher)</option>
+                        <option value="STAFF">STAFF (Academic Staff)</option>
+                        <option value="ADMIN">ADMIN (System Administrator)</option>
                       </select>
                     </td>
                     <td className="py-4 px-6 font-bold text-purple-700 text-sm">{member.papersCount}</td>
@@ -148,10 +146,10 @@ export const AssignRoleView: React.FC<AssignRoleViewProps> = ({
             </button>
 
             <h3 className="font-bold text-lg text-slate-900 mb-1">
-              Invite Team Member
+              Invite User
             </h3>
             <p className="text-xs text-slate-500 mb-6">
-              Send an invitation email to grant repository permissions.
+              Send an invitation email to grant repository access.
             </p>
 
             <form onSubmit={handleInviteSubmit} className="space-y-4 text-xs font-sans">
@@ -186,11 +184,9 @@ export const AssignRoleView: React.FC<AssignRoleViewProps> = ({
                   onChange={(e) => setNewRole(e.target.value as TeamMember['role'])}
                   className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:ring-2 focus:ring-blue-500"
                 >
-                  <option value="Senior Researcher">Senior Researcher</option>
-                  <option value="Postdoc Fellow">Postdoc Fellow</option>
-                  <option value="PhD Candidate">PhD Candidate</option>
-                  <option value="Lab Manager">Lab Manager</option>
-                  <option value="External Collaborator">External Collaborator</option>
+                  <option value="STUDENT">STUDENT (Student Researcher)</option>
+                  <option value="STAFF">STAFF (Academic Staff)</option>
+                  <option value="ADMIN">ADMIN (System Administrator)</option>
                 </select>
               </div>
 

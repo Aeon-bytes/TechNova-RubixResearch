@@ -41,7 +41,7 @@ public class UserController {
     }
 
     @PutMapping("{userId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or @userAuthorization.isSelf(#userId, authentication.name)")
     public UserResponseDTO updateUser(@PathVariable String userId, @Valid @NotNull @RequestBody UserRequestDTO requestDTO) {
         return userService.updateUser(userId, requestDTO);
     }

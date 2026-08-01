@@ -186,12 +186,51 @@ export async function fetchTeamMembersApi(token?: string): Promise<TeamMember[]>
 
   return data.map((u: any, idx: number) => ({
     id: u.userId || `usr-${idx}`,
-    name: u.name || 'Team Member',
+    name: u.name || 'User',
     email: u.mail || 'user@rubix.edu',
-    role: u.role?.toUpperCase() === 'ADMIN' ? 'Lab Manager' : u.role?.toUpperCase() === 'STAFF' ? 'Senior Researcher' : 'PhD Candidate',
-    department: u.department || 'Department of Physics',
+    role: u.role ? u.role.toUpperCase() : 'STUDENT',
+    department: u.department || 'Department of Research',
     papersCount: u.savedPaperIds ? u.savedPaperIds.length : 0,
     joinedDate: u.createdAt ? new Date(u.createdAt).toISOString().split('T')[0] : '2024-01-01',
     status: (u.status?.toLowerCase() === 'active' ? 'Active' : 'Inactive') as any,
   }));
+}
+
+export async function updateUserProfileApi(
+  userId: string,
+  payload: { name: string; mail: string; role: string; department: string; status?: string },
+  token?: string
+): Promise<any> {
+  const headers = getAuthHeaders(token);
+  let res: Response | null = null;
+
+  try {
+    res = await fetch(`${BACKEND_BASE}/api/v1/users/${userId}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    // Fallback
+  }
+
+  if (!res) {
+    try {
+      res = await fetch(`/api/v1/users/${userId}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(payload),
+      });
+    } catch (err) {
+      console.error('Update profile error:', err);
+      throw err;
+    }
+  }
+
+  if (!res.ok) {
+    const errorText = await res.text().catch(() => 'Failed to update user profile');
+    throw new Error(errorText || 'Failed to update user profile');
+  }
+
+  return await res.json();
 }

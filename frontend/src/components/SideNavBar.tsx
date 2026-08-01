@@ -83,38 +83,44 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
           Dashboard
         </button>
 
-        {/* Analytics Panel */}
-        <button
-          onClick={() => onNavigate('analytics')}
-          className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg border transition-all cursor-pointer ${
-            activeView === 'analytics'
-              ? 'border-blue-200 text-blue-700 bg-blue-50 font-bold shadow-xs'
-              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-          }`}
-        >
-          <span className="material-symbols-outlined text-lg text-purple-600">analytics</span>
-          Analytics
-        </button>
+        {/* ADMIN ONLY: Analytics Panel & Roles (User Management) */}
+        {isAdmin && (
+          <>
+            <button
+              onClick={() => onNavigate('analytics')}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border transition-all cursor-pointer ${
+                activeView === 'analytics'
+                  ? 'border-blue-200 text-blue-700 bg-blue-50 font-bold shadow-xs'
+                  : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <span className="material-symbols-outlined text-lg text-purple-600">analytics</span>
+                Analytics
+              </div>
+              <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-bold">
+                Admin
+              </span>
+            </button>
 
-        {/* Team Roles */}
-        <button
-          onClick={() => onNavigate('assign_role')}
-          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border transition-all cursor-pointer ${
-            activeView === 'assign_role'
-              ? 'border-blue-200 text-blue-700 bg-blue-50 font-bold shadow-xs'
-              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <span className="material-symbols-outlined text-lg text-blue-600">people</span>
-            Team Roles
-          </div>
-          {isAdmin && (
-            <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-bold">
-              Admin
-            </span>
-          )}
-        </button>
+            <button
+              onClick={() => onNavigate('assign_role')}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border transition-all cursor-pointer ${
+                activeView === 'assign_role'
+                  ? 'border-blue-200 text-blue-700 bg-blue-50 font-bold shadow-xs'
+                  : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <span className="material-symbols-outlined text-lg text-blue-600">people</span>
+                Roles
+              </div>
+              <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-bold">
+                Admin
+              </span>
+            </button>
+          </>
+        )}
       </nav>
 
       {/* Bottom Footer Options */}
