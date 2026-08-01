@@ -33,6 +33,7 @@ public class PaperService {
                 paper.getKeywords(),
                 paper.getDescription(),
                 paper.getStatus(),
+                paper.getCitationsCount() != null ? paper.getCitationsCount() : 0,
                 paper.getAssignedReviewerIds(),
                 paper.getReviews(),
                 paper.getUploadDate()
@@ -50,7 +51,8 @@ public class PaperService {
                 requestDTO.abstracts(),
                 requestDTO.keywords(),
                 requestDTO.description(),
-                normalizeStatus(requestDTO.status())
+                normalizeStatus(requestDTO.status()),
+                requestDTO.citationsCount() != null ? requestDTO.citationsCount() : 0
         );
         Paper savedPaper = paperRepo.save(paper);
         return mapToResponse(savedPaper);
@@ -71,6 +73,9 @@ public class PaperService {
         paper.setKeywords(requestDTO.keywords());
         paper.setDescription(requestDTO.description());
         paper.setStatus(normalizeStatus(requestDTO.status()));
+        if (requestDTO.citationsCount() != null) {
+            paper.setCitationsCount(requestDTO.citationsCount());
+        }
 
         Paper updatedPaper = paperRepo.save(paper);
         return mapToResponse(updatedPaper);

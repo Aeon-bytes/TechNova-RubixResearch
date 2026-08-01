@@ -1,5 +1,6 @@
 package com.rubixresearch.paper.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.rubixresearch.paper.PaperReview;
 
 import java.time.LocalDateTime;
@@ -13,6 +14,8 @@ public record PaperResponseDTO(
         List<String> keywords,
         String description,
         String status,
+        @JsonProperty("citations_count")
+        Integer citationsCount,
         List<String> assignedReviewerIds,
         List<PaperReview> reviews,
         LocalDateTime uploadDate
