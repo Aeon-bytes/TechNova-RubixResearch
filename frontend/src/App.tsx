@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   User,
   Paper,
@@ -7,7 +7,6 @@ import {
   NotificationItem,
 } from './types';
 import {
-  INITIAL_USER,
   INITIAL_PAPERS,
   INITIAL_TEAM_MEMBERS,
   INITIAL_NOTIFICATIONS,
@@ -25,8 +24,25 @@ import { PdfViewerModal } from './components/PdfViewerModal';
 import { SettingsModal } from './components/SettingsModal';
 
 export default function App() {
-  const [currentUser, setCurrentUser] = useState<User | null>(INITIAL_USER);
-  const [activeView, setActiveView] = useState<ViewMode>('dashboard');
+  // Session persistence in localStorage
+  const [currentUser, setCurrentUser] = useState<User | null>(() => {
+    try {
+      const saved = localStorage.getItem('rubix_auth_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [activeView, setActiveView] = useState<ViewMode>(() => {
+    try {
+      const saved = localStorage.getItem('rubix_auth_user');
+      return saved ? 'dashboard' : 'login';
+    } catch {
+      return 'login';
+    }
+  });
+
   const [papers, setPapers] = useState<Paper[]>(INITIAL_PAPERS);
   const [selectedPaper, setSelectedPaper] = useState<Paper | null>(INITIAL_PAPERS[0]);
   const [members, setMembers] = useState<TeamMember[]>(INITIAL_TEAM_MEMBERS);
@@ -113,11 +129,25 @@ export default function App() {
 
   const handleSignIn = (user: User) => {
     setCurrentUser(user);
+    try {
+      localStorage.setItem('rubix_auth_user', JSON.stringify(user));
+      if (user.token) {
+        localStorage.setItem('rubix_auth_token', user.token);
+      }
+    } catch (e) {
+      console.error('LocalStorage write error:', e);
+    }
     setActiveView('dashboard');
   };
 
   const handleSignOut = () => {
     setCurrentUser(null);
+    try {
+      localStorage.removeItem('rubix_auth_user');
+      localStorage.removeItem('rubix_auth_token');
+    } catch (e) {
+      console.error('LocalStorage remove error:', e);
+    }
     setActiveView('login');
   };
 
@@ -159,6 +189,23 @@ export default function App() {
           {/* DASHBOARD / LIBRARY VIEW */}
           {(activeView === 'dashboard' || activeView === 'library') && (
             <div className="max-w-6xl mx-auto px-4 md:px-10 py-8 md:py-12">
+              {/* Active Role Info Badge */}
+              {currentUser && (
+                <div className="mb-4 inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/90 border border-black/10 text-xs font-sans font-bold shadow-xs">
+                  <span className={`w-2 h-2 rounded-full ${
+                    currentUser.role?.toUpperCase() === 'ADMIN'
+                      ? 'bg-amber-500'
+                      : currentUser.role?.toUpperCase() === 'STAFF'
+                      ? 'bg-blue-500'
+                      : 'bg-emerald-500'
+                  }`}></span>
+                  <span className="text-[#1A1A1A]/70">Authenticated Role:</span>
+                  <span className="uppercase text-[#1A1A1A] font-extrabold">{currentUser.role}</span>
+                  <span className="text-[#1A1A1A]/40">•</span>
+                  <span className="text-[#1A1A1A]/70">{currentUser.email}</span>
+                </div>
+              )}
+
               {/* Page Header */}
               <div className="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
@@ -166,7 +213,7 @@ export default function App() {
                     {activeView === 'library' ? 'Research Library' : 'Dashboard'}
                   </h1>
                   <p className="font-sans text-xs md:text-sm text-[#1A1A1A]/70">
-                    Reviewing your recent academic repository activity.
+                    Welcome, {currentUser?.name || 'Researcher'}. Reviewing repository activity for {currentUser?.department || 'Department of Physics'}.
                   </p>
                 </div>
 

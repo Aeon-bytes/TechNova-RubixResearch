@@ -28,11 +28,14 @@ export interface Paper {
 }
 
 export interface User {
+  id?: string;
+  userId?: string;
   email: string;
   name: string;
   role: string;
   department: string;
-  avatarUrl: string;
+  avatarUrl?: string;
+  token?: string;
 }
 
 export type ViewMode = 'dashboard' | 'library' | 'paper_detail' | 'analytics' | 'assign_role' | 'login' | 'settings';

@@ -48,6 +48,47 @@ Provide a clear, accurate, 2-3 sentence answer grounded in the scientific concep
     }
   });
 
+  // Proxy Spring Boot backend API routes (/api/auth, /api/v1, etc.) to http://localhost:8080
+  app.use('/api', async (req, res, next) => {
+    if (req.path === '/paper-ai') {
+      return next();
+    }
+
+    const backendUrl = `http://localhost:8080/api${req.path}`;
+    try {
+      const headers: Record<string, string> = {};
+      if (req.headers['content-type']) {
+        headers['content-type'] = req.headers['content-type'] as string;
+      } else {
+        headers['content-type'] = 'application/json';
+      }
+      if (req.headers.authorization) {
+        headers['authorization'] = req.headers.authorization as string;
+      }
+
+      const options: RequestInit = {
+        method: req.method,
+        headers,
+      };
+
+      if (['POST', 'PUT', 'PATCH'].includes(req.method) && req.body && Object.keys(req.body).length > 0) {
+        options.body = JSON.stringify(req.body);
+      }
+
+      const backendRes = await fetch(backendUrl, options);
+      const data = await backendRes.text();
+      res.status(backendRes.status);
+      res.setHeader('content-type', backendRes.headers.get('content-type') || 'application/json');
+      res.send(data);
+    } catch (err: any) {
+      console.error(`Proxy error connecting to Spring Boot backend at ${backendUrl}:`, err?.message || err);
+      res.status(502).json({
+        error: 'Bad Gateway',
+        message: 'Could not connect to Spring Boot backend at http://localhost:8080. Please ensure the backend is running.',
+      });
+    }
+  });
+
   // Vite middleware for development
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({

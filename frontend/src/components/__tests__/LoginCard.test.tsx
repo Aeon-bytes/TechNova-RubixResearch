@@ -10,23 +10,20 @@ describe('LoginCard', () => {
     expect(screen.getByText('Rubix Research')).toBeInTheDocument();
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /sign in/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument();
   });
 
-  it('calls onSignIn callback when form is submitted', () => {
-    const handleSignIn = vi.fn();
-    render(<LoginCard onSignIn={handleSignIn} />);
+  it('switches to create account mode when tab is clicked', () => {
+    render(<LoginCard onSignIn={vi.fn()} />);
 
-    const submitBtn = screen.getByRole('button', { name: /sign in/i });
-    fireEvent.click(submitBtn);
+    const createAccountTab = screen.getByRole('button', { name: /create account/i });
+    fireEvent.click(createAccountTab);
 
-    expect(handleSignIn).toHaveBeenCalledTimes(1);
-    expect(handleSignIn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        email: expect.any(String),
-        role: 'Senior Researcher',
-      })
-    );
+    expect(screen.getByLabelText(/full name/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/academic role/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/department/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /register & continue/i })).toBeInTheDocument();
   });
 
   it('opens and submits forgot password modal', () => {

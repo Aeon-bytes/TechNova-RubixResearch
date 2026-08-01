@@ -1,28 +1,81 @@
 import React, { useState } from 'react';
 import { User } from '../types';
+import { loginApi, registerApi } from '../api/authApi';
 
 interface LoginCardProps {
   onSignIn: (user: User) => void;
 }
 
 export const LoginCard: React.FC<LoginCardProps> = ({ onSignIn }) => {
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  
+  // Form fields
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('researcher@university.edu');
   const [password, setPassword] = useState('password123');
+  const [role, setRole] = useState<'STUDENT' | 'STAFF' | 'ADMIN'>('STUDENT');
+  const [department, setDepartment] = useState('Department of Physics');
+  
+  // UI states
   const [rememberMe, setRememberMe] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  
+  // Forgot Password Modal state
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotSubmitted, setForgotSubmitted] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleTabSwitch = (newMode: 'signin' | 'signup') => {
+    setMode(newMode);
+    setError(null);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onSignIn({
-      email: email || 'researcher@university.edu',
-      name: email.includes('elena') ? 'Dr. Elena Rostova' : 'Dr. Elena Rostova',
-      role: 'Senior Researcher',
-      department: 'Department of Physics',
-      avatarUrl:
-        'https://lh3.googleusercontent.com/aida-public/AB6AXuAKdZ84VbXhbKYaIdCqZD5pdIdtpGAlhF9Wg0ShTEd0ruXUhZZIZ0zn5W-CS27oT-eJSOLTFBIvMeqPeMw-KZCAxpr4VHAXdYC1GW75JvSJqBOUR9uyRcWMcEOlNbh4oFSqbPMuDbuEpDfZtqZGWFG6RSTQpRQvE4ppuE6L8ec0xFnfFfLfz9_-6Fn82XNFtig9UL8FZ3hAEkaDUHzDLhRO1rhlCmnUy05U_jGAklPlgYOfQ27-B35k',
-    });
+    setError(null);
+    setLoading(true);
+
+    try {
+      if (mode === 'signin') {
+        const response = await loginApi({ mail: email, password });
+        const user: User = {
+          id: response.user.userId,
+          userId: response.user.userId,
+          email: response.user.mail,
+          name: response.user.name,
+          role: response.user.role,
+          department: response.user.department,
+          token: response.accessToken,
+        };
+        onSignIn(user);
+      } else {
+        // Sign Up Mode
+        const response = await registerApi({
+          name: name.trim() || 'Researcher',
+          mail: email,
+          password,
+          role,
+          department: department.trim() || 'Department of Physics',
+        });
+        const user: User = {
+          id: response.user.userId,
+          userId: response.user.userId,
+          email: response.user.mail,
+          name: response.user.name,
+          role: response.user.role,
+          department: response.user.department,
+          token: response.accessToken,
+        };
+        onSignIn(user);
+      }
+    } catch (err: any) {
+      console.error('Auth error:', err);
+      const msg = err?.message || 'An error occurred during authentication.';
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleForgotSubmit = (e: React.FormEvent) => {
@@ -37,7 +90,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSignIn }) => {
         <div className="absolute top-0 left-0 w-full h-1 bg-[#1A1A1A]"></div>
 
         {/* Header */}
-        <div className="text-center mb-10">
+        <div className="text-center mb-8">
           <h1 className="font-serif font-bold italic text-3xl md:text-4xl text-[#1A1A1A] mb-2 tracking-tight">
             Rubix Research
           </h1>
@@ -46,11 +99,85 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSignIn }) => {
           </p>
         </div>
 
-        {/* Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Sign In / Sign Up Mode Switcher */}
+        <div className="flex border border-black/10 rounded-xl p-1 bg-[#F5F2ED] mb-6">
+          <button
+            type="button"
+            onClick={() => handleTabSwitch('signin')}
+            className={`flex-1 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${
+              mode === 'signin'
+                ? 'bg-white text-[#1A1A1A] shadow-xs'
+                : 'text-[#1A1A1A]/60 hover:text-[#1A1A1A]'
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTabSwitch('signup')}
+            className={`flex-1 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${
+              mode === 'signup'
+                ? 'bg-white text-[#1A1A1A] shadow-xs'
+                : 'text-[#1A1A1A]/60 hover:text-[#1A1A1A]'
+            }`}
+          >
+            Create Account
+          </button>
+        </div>
+
+        {/* Error Message Alert */}
+        {error && (
+          <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-sans flex items-start gap-3 animate-in fade-in duration-150">
+            <span className="material-symbols-outlined text-red-500 text-lg shrink-0 mt-0.5">
+              error
+            </span>
+            <div className="flex-1">
+              <p className="font-bold text-red-800">
+                {error.toLowerCase().includes('email already in use')
+                  ? 'Registration Conflict'
+                  : 'Authentication Error'}
+              </p>
+              <p className="mt-0.5 text-red-700">{error}</p>
+            </div>
+            <button
+              onClick={() => setError(null)}
+              className="text-red-400 hover:text-red-700 text-sm font-bold ml-1"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {/* Auth Form */}
+        <form onSubmit={handleSubmit} className="space-y-5 font-sans">
+          {/* Sign Up Fields: Name */}
+          {mode === 'signup' && (
+            <div>
+              <label htmlFor="name" className="block text-[10px] font-bold uppercase tracking-wider text-[#1A1A1A]/70 mb-1.5">
+                Full Name
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                  <span className="material-symbols-outlined text-[#1A1A1A]/50 text-lg">
+                    person
+                  </span>
+                </div>
+                <input
+                  id="name"
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Dr. Elena Rostova"
+                  className="block w-full pl-10 pr-3.5 py-2.5 bg-white border border-black/15 rounded-xl text-xs text-[#1A1A1A] focus:ring-1 focus:ring-[#1A1A1A] transition-shadow"
+                />
+              </div>
+            </div>
+          )}
+
           {/* Email Input */}
           <div>
-            <label htmlFor="email" className="block text-[10px] font-bold uppercase tracking-wider text-[#1A1A1A]/70 mb-2">
+            <label htmlFor="email" className="block text-[10px] font-bold uppercase tracking-wider text-[#1A1A1A]/70 mb-1.5">
               Email address
             </label>
             <div className="relative">
@@ -73,17 +200,19 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSignIn }) => {
 
           {/* Password Input */}
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center justify-between mb-1.5">
               <label htmlFor="password" className="block text-[10px] font-bold uppercase tracking-wider text-[#1A1A1A]/70">
                 Password
               </label>
-              <button
-                type="button"
-                onClick={() => setShowForgotModal(true)}
-                className="text-xs text-[#1A1A1A] hover:underline font-bold focus:outline-none"
-              >
-                Forgot password?
-              </button>
+              {mode === 'signin' && (
+                <button
+                  type="button"
+                  onClick={() => setShowForgotModal(true)}
+                  className="text-xs text-[#1A1A1A] hover:underline font-bold focus:outline-none"
+                >
+                  Forgot password?
+                </button>
+              )}
             </div>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
@@ -95,35 +224,101 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onSignIn }) => {
                 id="password"
                 type="password"
                 required
+                minLength={mode === 'signup' ? 8 : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder={mode === 'signup' ? 'Minimum 8 characters' : '••••••••'}
                 className="block w-full pl-10 pr-3.5 py-2.5 bg-white border border-black/15 rounded-xl text-xs text-[#1A1A1A] focus:ring-1 focus:ring-[#1A1A1A] transition-shadow"
               />
             </div>
+            {mode === 'signup' && (
+              <p className="text-[10px] text-[#1A1A1A]/60 mt-1">Must be at least 8 characters long.</p>
+            )}
           </div>
 
+          {/* Sign Up Fields: Role & Department */}
+          {mode === 'signup' && (
+            <>
+              <div>
+                <label htmlFor="role" className="block text-[10px] font-bold uppercase tracking-wider text-[#1A1A1A]/70 mb-1.5">
+                  Academic Role
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                    <span className="material-symbols-outlined text-[#1A1A1A]/50 text-lg">
+                      badge
+                    </span>
+                  </div>
+                  <select
+                    id="role"
+                    value={role}
+                    onChange={(e) => setRole(e.target.value as any)}
+                    className="block w-full pl-10 pr-3.5 py-2.5 bg-white border border-black/15 rounded-xl text-xs text-[#1A1A1A] focus:ring-1 focus:ring-[#1A1A1A] transition-shadow appearance-none"
+                  >
+                    <option value="STUDENT">Student / PhD Candidate</option>
+                    <option value="STAFF">Academic Staff / Researcher</option>
+                    <option value="ADMIN">Administrator / Lab Manager</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="department" className="block text-[10px] font-bold uppercase tracking-wider text-[#1A1A1A]/70 mb-1.5">
+                  Department
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                    <span className="material-symbols-outlined text-[#1A1A1A]/50 text-lg">
+                      school
+                    </span>
+                  </div>
+                  <input
+                    id="department"
+                    type="text"
+                    required
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    placeholder="Department of Physics"
+                    className="block w-full pl-10 pr-3.5 py-2.5 bg-white border border-black/15 rounded-xl text-xs text-[#1A1A1A] focus:ring-1 focus:ring-[#1A1A1A] transition-shadow"
+                  />
+                </div>
+              </div>
+            </>
+          )}
+
           {/* Remember Me */}
-          <div className="flex items-center">
-            <input
-              id="remember-me"
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="h-4 w-4 rounded border-black/20 text-[#1A1A1A] focus:ring-[#1A1A1A] bg-white cursor-pointer"
-            />
-            <label htmlFor="remember-me" className="ml-2.5 block text-xs text-[#1A1A1A]/70 cursor-pointer font-sans">
-              Remember me for 30 days
-            </label>
-          </div>
+          {mode === 'signin' && (
+            <div className="flex items-center">
+              <input
+                id="remember-me"
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="h-4 w-4 rounded border-black/20 text-[#1A1A1A] focus:ring-[#1A1A1A] bg-white cursor-pointer"
+              />
+              <label htmlFor="remember-me" className="ml-2.5 block text-xs text-[#1A1A1A]/70 cursor-pointer font-sans">
+                Remember me for 30 days
+              </label>
+            </div>
+          )}
 
           {/* Submit Button */}
           <div>
             <button
               type="submit"
-              className="w-full flex justify-center py-3 px-4 border border-transparent rounded-xl shadow-xs text-xs font-bold uppercase tracking-widest text-[#F5F2ED] bg-[#1A1A1A] hover:bg-black focus:outline-none transition-all cursor-pointer"
+              disabled={loading}
+              className="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-xl shadow-xs text-xs font-bold uppercase tracking-widest text-[#F5F2ED] bg-[#1A1A1A] hover:bg-black focus:outline-none transition-all cursor-pointer disabled:opacity-50"
             >
-              Sign In
+              {loading ? (
+                <>
+                  <span className="material-symbols-outlined animate-spin text-base">progress_activity</span>
+                  Processing...
+                </>
+              ) : mode === 'signin' ? (
+                'Sign In'
+              ) : (
+                'Register & Continue'
+              )}
             </button>
           </div>
         </form>
