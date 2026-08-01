@@ -51,18 +51,20 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
         </div>
       </div>
 
-      {/* Primary CTA */}
-      <div className="mb-5">
-        <button
-          onClick={onOpenNewResearchModal}
-          className="w-full py-2.5 px-4 bg-blue-600 text-white font-bold text-xs tracking-wider uppercase rounded-lg hover:bg-blue-700 transition-all flex justify-center items-center gap-2 group cursor-pointer shadow-xs"
-        >
-          <span className="material-symbols-outlined text-base group-hover:rotate-90 transition-transform">
-            add
-          </span>
-          New Research
-        </button>
-      </div>
+      {/* Primary CTA (ADMIN ONLY: hidden for Staff and Students) */}
+      {isAdmin && (
+        <div className="mb-5">
+          <button
+            onClick={onOpenNewResearchModal}
+            className="w-full py-2.5 px-4 bg-blue-600 text-white font-bold text-xs tracking-wider uppercase rounded-lg hover:bg-blue-700 transition-all flex justify-center items-center gap-2 group cursor-pointer shadow-xs"
+          >
+            <span className="material-symbols-outlined text-base group-hover:rotate-90 transition-transform">
+              add
+            </span>
+            New Research
+          </button>
+        </div>
+      )}
 
       {/* Navigation Tabs */}
       <nav className="flex-1 space-y-1 text-xs font-semibold">

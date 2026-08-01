@@ -14,6 +14,12 @@ export interface PaperResponseDTO {
   uploadDate?: string;
 }
 
+export interface PdfExtractionResponse {
+  filename: string;
+  totalPages: number;
+  pages: string[];
+}
+
 const BACKEND_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 function getAuthHeaders(token?: string): Record<string, string> {
@@ -65,6 +71,48 @@ export function mapPaperDtoToFrontendPaper(dto: PaperResponseDTO, savedPaperIds:
     isBookmarked: isSaved,
     rawStatus: rawStatus,
   };
+}
+
+export async function extractPdfTextApi(file: File, token?: string): Promise<PdfExtractionResponse> {
+  const authToken = token || (typeof window !== 'undefined' ? localStorage.getItem('rubix_auth_token') : null);
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const headers: Record<string, string> = {};
+  if (authToken) {
+    headers['Authorization'] = authToken.startsWith('Bearer ') ? authToken : `Bearer ${authToken}`;
+  }
+
+  let res: Response | null = null;
+  try {
+    res = await fetch(`${BACKEND_BASE}/api/pdf/extract-text`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+  } catch {
+    // Fallback
+  }
+
+  if (!res) {
+    try {
+      res = await fetch('/api/pdf/extract-text', {
+        method: 'POST',
+        headers,
+        body: formData,
+      });
+    } catch (err) {
+      console.error('PDF extraction network error:', err);
+      throw err;
+    }
+  }
+
+  if (!res.ok) {
+    const errorText = await res.text().catch(() => 'Failed to extract PDF text');
+    throw new Error(errorText || 'Failed to process PDF file');
+  }
+
+  return await res.json();
 }
 
 export async function fetchPapersApi(token?: string): Promise<PaperResponseDTO[]> {

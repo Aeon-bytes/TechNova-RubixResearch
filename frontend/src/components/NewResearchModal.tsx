@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Paper } from '../types';
-import { createPaperApi, mapPaperDtoToFrontendPaper } from '../api/paperApi';
+import { createPaperApi, extractPdfTextApi, mapPaperDtoToFrontendPaper } from '../api/paperApi';
 
 interface NewResearchModalProps {
   currentUserToken?: string;
@@ -16,15 +16,54 @@ export const NewResearchModal: React.FC<NewResearchModalProps> = ({
   const [title, setTitle] = useState('');
   const [authorsInput, setAuthorsInput] = useState('Dr. Elena Rostova, Marcus Chen');
   const [abstract, setAbstract] = useState('');
+  const [description, setDescription] = useState('Department of Physics');
+  const [citationsCount, setCitationsCount] = useState<number>(0);
   const [tagsInput, setTagsInput] = useState('Quantum Computing, Physics');
   const [year, setYear] = useState<number>(2024);
   const [accessLevel, setAccessLevel] = useState<Paper['accessLevel']>('Peer Reviewed');
+  
+  // PDF Upload & Extraction State
+  const [pdfFileName, setPdfFileName] = useState<string | null>(null);
+  const [extractedPdfText, setExtractedPdfText] = useState<string>('');
+  const [extractingPdf, setExtractingPdf] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.type !== 'application/pdf' && !file.name.endsWith('.pdf')) {
+      setError('Please select a valid PDF file.');
+      return;
+    }
+
+    setPdfFileName(file.name);
+    setExtractingPdf(true);
+    setError(null);
+
+    try {
+      const extracted = await extractPdfTextApi(file, currentUserToken);
+      const fullText = extracted.pages.join('\n\n');
+      setExtractedPdfText(fullText);
+
+      // Auto-populate abstract if empty
+      if (!abstract.trim() && fullText.trim()) {
+        const previewText = fullText.slice(0, 800);
+        setAbstract(previewText);
+      }
+    } catch (err: any) {
+      console.error('Failed to process PDF:', err);
+      setError('Failed to extract text from PDF file. Please ensure it is a valid document.');
+    } finally {
+      setExtractingPdf(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !abstract.trim()) return;
+    if (!title.trim()) return;
 
     setError(null);
     setLoading(true);
@@ -33,15 +72,20 @@ export const NewResearchModal: React.FC<NewResearchModalProps> = ({
       const tags = tagsInput.split(',').map((t) => t.trim()).filter(Boolean);
       const statusValue = accessLevel === 'Restricted Access' ? 'REJECTED' : 'APPROVED';
 
+      // Combine abstract with extracted PDF text if available
+      const finalAbstract = extractedPdfText
+        ? `${abstract.trim()}\n\n--- EXTRACTED PDF TEXT ---\n${extractedPdfText}`
+        : abstract.trim() || 'No abstract provided.';
+
       const createdDto = await createPaperApi(
         {
           title: title.trim(),
           author: authorsInput.trim(),
-          abstracts: abstract.trim(),
+          abstracts: finalAbstract,
           keywords: tags.length > 0 ? tags : ['Physics'],
-          description: 'Department of Physics',
+          description: description.trim() || 'Department of Physics',
           status: statusValue,
-          citations_count: 0,
+          citations_count: citationsCount >= 0 ? citationsCount : 0,
         },
         currentUserToken
       );
@@ -76,7 +120,7 @@ export const NewResearchModal: React.FC<NewResearchModalProps> = ({
           </h3>
         </div>
         <p className="text-xs text-slate-500 mb-6 font-sans">
-          Add a manuscript to the MongoDB repository database.
+          Upload manuscript PDF to extract text and save into the MongoDB repository.
         </p>
 
         {error && (
@@ -87,6 +131,33 @@ export const NewResearchModal: React.FC<NewResearchModalProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs font-sans">
+          {/* PDF File Upload Field */}
+          <div className="border-2 border-dashed border-blue-200 hover:border-blue-400 rounded-xl p-4 text-center bg-blue-50/50 transition-colors relative cursor-pointer">
+            <input
+              type="file"
+              accept="application/pdf"
+              onChange={handlePdfUpload}
+              className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+            />
+            {extractingPdf ? (
+              <div className="flex items-center justify-center gap-2 text-blue-700 font-bold text-xs">
+                <span className="material-symbols-outlined text-lg animate-spin">sync</span>
+                Extracting PDF text via backend...
+              </div>
+            ) : pdfFileName ? (
+              <div className="flex items-center justify-center gap-2 text-emerald-700 font-bold text-xs">
+                <span className="material-symbols-outlined text-lg">check_circle</span>
+                {pdfFileName} ({extractedPdfText ? 'Text Extracted Successfully' : 'Ready'})
+              </div>
+            ) : (
+              <div>
+                <span className="material-symbols-outlined text-2xl text-blue-600">upload_file</span>
+                <p className="text-xs font-bold text-slate-800 mt-1">Upload PDF Manuscript</p>
+                <p className="text-[10px] text-slate-500">Click or drop PDF here to automatically read & extract text</p>
+              </div>
+            )}
+          </div>
+
           <div>
             <label className="block uppercase tracking-wider text-[10px] font-bold text-slate-700 mb-1">Paper Title *</label>
             <input
@@ -114,24 +185,49 @@ export const NewResearchModal: React.FC<NewResearchModalProps> = ({
           </div>
 
           <div>
-            <label className="block uppercase tracking-wider text-[10px] font-bold text-slate-700 mb-1">Abstract *</label>
+            <label className="block uppercase tracking-wider text-[10px] font-bold text-slate-700 mb-1">Abstract / Content *</label>
             <textarea
               required
               rows={4}
               value={abstract}
               onChange={(e) => setAbstract(e.target.value)}
-              placeholder="Provide a brief summary of the research methodology, findings, and implications..."
+              placeholder="Provide summary or let PDF extraction populate the document text..."
               className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:ring-2 focus:ring-blue-500"
             ></textarea>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block uppercase tracking-wider text-[10px] font-bold text-slate-700 mb-1">
+              Description / Department *
+            </label>
+            <input
+              type="text"
+              required
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="e.g. Department of Physics"
+              className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block uppercase tracking-wider text-[10px] font-bold text-slate-700 mb-1">Publication Year</label>
               <input
                 type="number"
                 value={year}
                 onChange={(e) => setYear(Number(e.target.value))}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block uppercase tracking-wider text-[10px] font-bold text-slate-700 mb-1">Initial Citations</label>
+              <input
+                type="number"
+                min={0}
+                value={citationsCount}
+                onChange={(e) => setCitationsCount(Number(e.target.value))}
                 className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -162,12 +258,6 @@ export const NewResearchModal: React.FC<NewResearchModalProps> = ({
             />
           </div>
 
-          <div className="border-2 border-dashed border-slate-200 rounded-lg p-4 text-center bg-slate-50">
-            <span className="material-symbols-outlined text-2xl text-blue-600">upload_file</span>
-            <p className="text-xs font-bold text-slate-800 mt-1">Attach PDF Manuscript</p>
-            <p className="text-[10px] text-slate-400">Drag & drop PDF or click to browse (Max 50MB)</p>
-          </div>
-
           <div className="pt-2 flex justify-end gap-2">
             <button
               type="button"
@@ -178,7 +268,7 @@ export const NewResearchModal: React.FC<NewResearchModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || extractingPdf}
               className="px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold uppercase tracking-wider hover:bg-blue-700 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
             >
               {loading ? (
