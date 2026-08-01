@@ -17,6 +17,8 @@ export interface Paper {
   quote?: string;
   tags: string[];
   citations: number;
+  citations_count?: number;
+  citationsCount?: number;
   pdfAvailable: boolean;
   accessLevel: 'PDF Available' | 'Restricted Access' | 'Peer Reviewed';
   pdfSize?: string;

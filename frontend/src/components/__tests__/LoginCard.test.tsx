@@ -1,0 +1,48 @@
+import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { LoginCard } from '../LoginCard';
+
+describe('LoginCard', () => {
+  it('renders header and login form fields', () => {
+    const handleSignIn = vi.fn();
+    render(<LoginCard onSignIn={handleSignIn} />);
+
+    expect(screen.getByText('Rubix Research')).toBeInTheDocument();
+    expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
+  });
+
+  it('calls onSignIn callback when form is submitted', () => {
+    const handleSignIn = vi.fn();
+    render(<LoginCard onSignIn={handleSignIn} />);
+
+    const submitBtn = screen.getByRole('button', { name: /sign in/i });
+    fireEvent.click(submitBtn);
+
+    expect(handleSignIn).toHaveBeenCalledTimes(1);
+    expect(handleSignIn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: expect.any(String),
+        role: 'Senior Researcher',
+      })
+    );
+  });
+
+  it('opens and submits forgot password modal', () => {
+    render(<LoginCard onSignIn={vi.fn()} />);
+
+    const forgotBtn = screen.getByRole('button', { name: /forgot password\?/i });
+    fireEvent.click(forgotBtn);
+
+    expect(screen.getByText('Reset Password')).toBeInTheDocument();
+
+    const resetEmailInput = screen.getAllByPlaceholderText('researcher@university.edu')[1];
+    fireEvent.change(resetEmailInput, { target: { value: 'user@test.com' } });
+
+    const sendBtn = screen.getByRole('button', { name: /send reset link/i });
+    fireEvent.click(sendBtn);
+
+    expect(screen.getByText('Reset Link Sent!')).toBeInTheDocument();
+  });
+});
