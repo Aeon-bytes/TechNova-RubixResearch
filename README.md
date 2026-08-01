@@ -115,7 +115,7 @@ Requires `src/main/resources/application.properties` with MongoDB URI and JWT se
 **Frontend**
 ```bash
 cd Front-End
-cp .env.example .env   # add GEMINI_API_KEY and APP_URL
+cp .env.example .env  
 npm install
 npm run dev
 ```
