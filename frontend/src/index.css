@@ -2,10 +2,14 @@
 
 @layer utilities {
   .font-display {
-    font-family: 'Playfair Display', serif;
+    font-family: 'Inter', 'Roboto', sans-serif;
   }
   .font-headline {
-    font-family: 'Playfair Display', serif;
+    font-family: 'Inter', 'Roboto', sans-serif;
+  }
+  .font-serif {
+    font-family: 'Inter', 'Roboto', sans-serif;
+    font-style: normal !important;
   }
   .font-body {
     font-family: 'Inter', sans-serif;

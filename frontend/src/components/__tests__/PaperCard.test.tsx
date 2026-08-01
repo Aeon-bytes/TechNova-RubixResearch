@@ -10,13 +10,15 @@ const samplePaper: Paper = {
     { name: 'Dr. Alice', isBold: true },
     { name: 'Prof. Bob' }
   ],
-  year: '2025',
+  year: 2025,
+  datePublished: 'January 1, 2025',
   abstract: 'This paper introduces a hybrid neural architecture search algorithm.',
   tags: ['Quantum', 'AI'],
   citations: 42,
-  accessLevel: 'PDF Available',
-  pdfAvailable: true,
+  accessLevel: 'Peer Reviewed',
+  pdfAvailable: false,
   isBookmarked: false,
+  department: 'Department of Computer Science',
   doi: '10.1038/s41586-025-00001-x'
 };
 
@@ -27,8 +29,6 @@ describe('PaperCard', () => {
         paper={samplePaper}
         onSelectPaper={vi.fn()}
         onToggleBookmark={vi.fn()}
-        onCitePaper={vi.fn()}
-        onOpenPdf={vi.fn()}
       />
     );
 
@@ -46,8 +46,6 @@ describe('PaperCard', () => {
         paper={samplePaper}
         onSelectPaper={handleSelect}
         onToggleBookmark={vi.fn()}
-        onCitePaper={vi.fn()}
-        onOpenPdf={vi.fn()}
       />
     );
 
@@ -62,30 +60,11 @@ describe('PaperCard', () => {
         paper={samplePaper}
         onSelectPaper={vi.fn()}
         onToggleBookmark={handleBookmark}
-        onCitePaper={vi.fn()}
-        onOpenPdf={vi.fn()}
       />
     );
 
-    const bookmarkBtn = screen.getByTitle('Bookmark Paper');
+    const bookmarkBtn = screen.getByTitle('Save to Personal Library');
     fireEvent.click(bookmarkBtn);
     expect(handleBookmark).toHaveBeenCalledWith('paper-101');
-  });
-
-  it('triggers onOpenPdf when PDF button is clicked', () => {
-    const handleOpenPdf = vi.fn();
-    render(
-      <PaperCard
-        paper={samplePaper}
-        onSelectPaper={vi.fn()}
-        onToggleBookmark={vi.fn()}
-        onCitePaper={vi.fn()}
-        onOpenPdf={handleOpenPdf}
-      />
-    );
-
-    const pdfBtn = screen.getByRole('button', { name: /pdf available/i });
-    fireEvent.click(pdfBtn);
-    expect(handleOpenPdf).toHaveBeenCalledWith(samplePaper);
   });
 });

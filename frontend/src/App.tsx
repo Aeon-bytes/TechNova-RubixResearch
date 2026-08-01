@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   User,
   Paper,
@@ -6,11 +6,7 @@ import {
   TeamMember,
   NotificationItem,
 } from './types';
-import {
-  INITIAL_PAPERS,
-  INITIAL_TEAM_MEMBERS,
-  INITIAL_NOTIFICATIONS,
-} from './data/mockData';
+import { INITIAL_NOTIFICATIONS } from './data/mockData';
 import { TopNavBar } from './components/TopNavBar';
 import { SideNavBar } from './components/SideNavBar';
 import { PaperCard } from './components/PaperCard';
@@ -19,9 +15,15 @@ import { LoginCard } from './components/LoginCard';
 import { AnalyticPanel } from './components/AnalyticPanel';
 import { AssignRoleView } from './components/AssignRoleView';
 import { NewResearchModal } from './components/NewResearchModal';
-import { CiteModal } from './components/CiteModal';
-import { PdfViewerModal } from './components/PdfViewerModal';
 import { SettingsModal } from './components/SettingsModal';
+import {
+  fetchPapersApi,
+  fetchUserLibraryApi,
+  savePaperToLibraryApi,
+  removePaperFromLibraryApi,
+  fetchTeamMembersApi,
+  mapPaperDtoToFrontendPaper,
+} from './api/paperApi';
 
 export default function App() {
   // Session persistence in localStorage
@@ -43,10 +45,11 @@ export default function App() {
     }
   });
 
-  const [papers, setPapers] = useState<Paper[]>(INITIAL_PAPERS);
-  const [selectedPaper, setSelectedPaper] = useState<Paper | null>(INITIAL_PAPERS[0]);
-  const [members, setMembers] = useState<TeamMember[]>(INITIAL_TEAM_MEMBERS);
+  const [papers, setPapers] = useState<Paper[]>([]);
+  const [selectedPaper, setSelectedPaper] = useState<Paper | null>(null);
+  const [members, setMembers] = useState<TeamMember[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [loadingPapers, setLoadingPapers] = useState(false);
 
   // Search, Filter & Sort State
   const [searchQuery, setSearchQuery] = useState('');
@@ -57,8 +60,43 @@ export default function App() {
 
   // Modals
   const [showNewResearchModal, setShowNewResearchModal] = useState(false);
-  const [citeModalPaper, setCiteModalPaper] = useState<Paper | null>(null);
-  const [pdfModalPaper, setPdfModalPaper] = useState<Paper | null>(null);
+
+  // Load Data from Backend MongoDB Database
+  const loadBackendData = useCallback(async () => {
+    if (!currentUser) return;
+    setLoadingPapers(true);
+
+    try {
+      const [rawPapers, userLibrary] = await Promise.all([
+        fetchPapersApi(currentUser.token),
+        fetchUserLibraryApi(currentUser.token),
+      ]);
+
+      const savedIds = userLibrary.map((p) => p.paperId);
+      const mappedPapers = rawPapers.map((dto) => mapPaperDtoToFrontendPaper(dto, savedIds));
+
+      setPapers(mappedPapers);
+      if (mappedPapers.length > 0 && !selectedPaper) {
+        setSelectedPaper(mappedPapers[0]);
+      }
+
+      // Fetch team members if Admin or Staff
+      const fetchedMembers = await fetchTeamMembersApi(currentUser.token);
+      if (fetchedMembers.length > 0) {
+        setMembers(fetchedMembers);
+      }
+    } catch (err) {
+      console.error('Failed to load database content:', err);
+    } finally {
+      setLoadingPapers(false);
+    }
+  }, [currentUser, selectedPaper]);
+
+  useEffect(() => {
+    if (currentUser) {
+      loadBackendData();
+    }
+  }, [currentUser]);
 
   // Collect all available tags across papers
   const allTags = useMemo(() => {
@@ -96,11 +134,34 @@ export default function App() {
       });
   }, [papers, searchQuery, selectedTag, sortBy]);
 
-  // Actions
-  const handleToggleBookmark = (paperId: string) => {
+  // Actions: Personal Library Save / Unsave synchronized with MongoDB database
+  const handleToggleBookmark = async (paperId: string) => {
+    const target = papers.find((p) => p.id === paperId);
+    if (!target) return;
+
+    const currentlySaved = target.isBookmarked;
+
+    // Optimistic UI update
     setPapers((prev) =>
-      prev.map((p) => (p.id === paperId ? { ...p, isBookmarked: !p.isBookmarked } : p))
+      prev.map((p) => (p.id === paperId ? { ...p, isBookmarked: !currentlySaved } : p))
     );
+    if (selectedPaper && selectedPaper.id === paperId) {
+      setSelectedPaper((prev) => (prev ? { ...prev, isBookmarked: !currentlySaved } : prev));
+    }
+
+    try {
+      if (currentlySaved) {
+        await removePaperFromLibraryApi(paperId, currentUser?.token);
+      } else {
+        await savePaperToLibraryApi(paperId, currentUser?.token);
+      }
+    } catch (e) {
+      console.error('Failed to sync personal library with database:', e);
+      // Revert if error
+      setPapers((prev) =>
+        prev.map((p) => (p.id === paperId ? { ...p, isBookmarked: currentlySaved } : p))
+      );
+    }
   };
 
   const handleAddPaper = (newPaper: Paper) => {
@@ -142,6 +203,7 @@ export default function App() {
 
   const handleSignOut = () => {
     setCurrentUser(null);
+    setPapers([]);
     try {
       localStorage.removeItem('rubix_auth_user');
       localStorage.removeItem('rubix_auth_token');
@@ -152,7 +214,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F2ED] text-[#1A1A1A] font-sans antialiased selection:bg-[#EBE7E0] selection:text-[#1A1A1A]">
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased selection:bg-blue-100 selection:text-blue-900">
       {/* Top Navigation Bar */}
       <TopNavBar
         currentUser={currentUser}
@@ -180,7 +242,7 @@ export default function App() {
         {/* Main Content View */}
         <main
           className={`flex-1 transition-all duration-150 overflow-y-auto ${
-            currentUser && activeView !== 'login' ? 'md:ml-70' : ''
+            currentUser && activeView !== 'login' ? 'md:ml-64' : ''
           }`}
         >
           {/* LOGIN VIEW */}
@@ -188,32 +250,32 @@ export default function App() {
 
           {/* DASHBOARD / LIBRARY VIEW */}
           {(activeView === 'dashboard' || activeView === 'library') && (
-            <div className="max-w-6xl mx-auto px-4 md:px-10 py-8 md:py-12">
+            <div className="max-w-6xl mx-auto px-4 md:px-8 py-6 md:py-10 font-sans">
               {/* Active Role Info Badge */}
               {currentUser && (
-                <div className="mb-4 inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/90 border border-black/10 text-xs font-sans font-bold shadow-xs">
+                <div className="mb-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-sans font-bold shadow-xs">
                   <span className={`w-2 h-2 rounded-full ${
                     currentUser.role?.toUpperCase() === 'ADMIN'
-                      ? 'bg-amber-500'
+                      ? 'bg-purple-600'
                       : currentUser.role?.toUpperCase() === 'STAFF'
-                      ? 'bg-blue-500'
-                      : 'bg-emerald-500'
+                      ? 'bg-blue-600'
+                      : 'bg-emerald-600'
                   }`}></span>
-                  <span className="text-[#1A1A1A]/70">Authenticated Role:</span>
-                  <span className="uppercase text-[#1A1A1A] font-extrabold">{currentUser.role}</span>
-                  <span className="text-[#1A1A1A]/40">•</span>
-                  <span className="text-[#1A1A1A]/70">{currentUser.email}</span>
+                  <span className="text-slate-500">Authenticated Role:</span>
+                  <span className="uppercase text-purple-700 font-extrabold">{currentUser.role}</span>
+                  <span className="text-slate-300">•</span>
+                  <span className="text-slate-600">{currentUser.email}</span>
                 </div>
               )}
 
               {/* Page Header */}
-              <div className="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
-                  <h1 className="font-serif font-bold italic text-3xl md:text-5xl text-[#1A1A1A] mb-2 tracking-tight">
-                    {activeView === 'library' ? 'Research Library' : 'Dashboard'}
+                  <h1 className="font-extrabold text-2xl md:text-3xl text-slate-900 mb-1 tracking-tight">
+                    {activeView === 'library' ? 'Personal Library' : 'Research Dashboard'}
                   </h1>
-                  <p className="font-sans text-xs md:text-sm text-[#1A1A1A]/70">
-                    Welcome, {currentUser?.name || 'Researcher'}. Reviewing repository activity for {currentUser?.department || 'Department of Physics'}.
+                  <p className="font-sans text-xs md:text-sm text-slate-600">
+                    Welcome, {currentUser?.name || 'Researcher'}. Reviewing repository papers from backend database.
                   </p>
                 </div>
 
@@ -226,29 +288,29 @@ export default function App() {
                         setShowFilterDropdown(!showFilterDropdown);
                         setShowSortDropdown(false);
                       }}
-                      className={`px-4 py-2 border border-black/15 rounded-xl font-bold uppercase tracking-wider text-xs transition-colors flex items-center gap-2 bg-white/90 text-[#1A1A1A] hover:bg-[#EBE7E0] cursor-pointer shadow-xs ${
-                        selectedTag !== 'All' ? 'border-black bg-[#EBE7E0]' : ''
+                      className={`px-3.5 py-2 border border-slate-200 rounded-lg font-semibold text-xs transition-colors flex items-center gap-2 bg-white text-slate-800 hover:bg-slate-100 cursor-pointer shadow-xs ${
+                        selectedTag !== 'All' ? 'border-blue-500 bg-blue-50 text-blue-700' : ''
                       }`}
                     >
-                      <span className="material-symbols-outlined text-lg">filter_list</span>
+                      <span className="material-symbols-outlined text-base text-blue-600">filter_list</span>
                       Filter {selectedTag !== 'All' ? `(${selectedTag})` : ''}
                     </button>
 
                     {showFilterDropdown && (
-                      <div className="absolute right-0 mt-2 w-56 bg-[#F5F2ED] border border-black/20 rounded-2xl shadow-xl p-2 z-20 text-xs text-[#1A1A1A] font-sans">
-                        <p className="font-bold text-[#1A1A1A]/60 px-3 py-1.5 uppercase text-[10px] tracking-widest">
-                          Filter by Domain Tag
+                      <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-20 text-xs text-slate-800 font-sans">
+                        <p className="font-bold text-slate-400 px-3 py-1.5 uppercase text-[10px] tracking-wider">
+                          Filter by Topic
                         </p>
                         <button
                           onClick={() => {
                             setSelectedTag('All');
                             setShowFilterDropdown(false);
                           }}
-                          className={`w-full text-left px-3 py-2 rounded-xl hover:bg-[#EBE7E0] font-semibold transition-colors ${
-                            selectedTag === 'All' ? 'bg-[#EBE7E0] font-bold text-[#1A1A1A]' : ''
+                          className={`w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 font-semibold transition-colors ${
+                            selectedTag === 'All' ? 'bg-blue-50 text-blue-700 font-bold' : ''
                           }`}
                         >
-                          All Research Topics
+                          All Topics
                         </button>
                         {allTags.map((tag) => (
                           <button
@@ -257,8 +319,8 @@ export default function App() {
                               setSelectedTag(tag);
                               setShowFilterDropdown(false);
                             }}
-                            className={`w-full text-left px-3 py-2 rounded-xl hover:bg-[#EBE7E0] font-semibold transition-colors ${
-                              selectedTag === tag ? 'bg-[#EBE7E0] font-bold text-[#1A1A1A]' : ''
+                            className={`w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 font-semibold transition-colors ${
+                              selectedTag === tag ? 'bg-blue-50 text-blue-700 font-bold' : ''
                             }`}
                           >
                             {tag}
@@ -275,26 +337,26 @@ export default function App() {
                         setShowSortDropdown(!showSortDropdown);
                         setShowFilterDropdown(false);
                       }}
-                      className={`px-4 py-2 border border-black/15 rounded-xl font-bold uppercase tracking-wider text-xs transition-colors flex items-center gap-2 bg-white/90 text-[#1A1A1A] hover:bg-[#EBE7E0] cursor-pointer shadow-xs ${
-                        sortBy !== 'default' ? 'border-black bg-[#EBE7E0]' : ''
+                      className={`px-3.5 py-2 border border-slate-200 rounded-lg font-semibold text-xs transition-colors flex items-center gap-2 bg-white text-slate-800 hover:bg-slate-100 cursor-pointer shadow-xs ${
+                        sortBy !== 'default' ? 'border-blue-500 bg-blue-50 text-blue-700' : ''
                       }`}
                     >
-                      <span className="material-symbols-outlined text-lg">sort</span>
+                      <span className="material-symbols-outlined text-base text-purple-600">sort</span>
                       Sort
                     </button>
 
                     {showSortDropdown && (
-                      <div className="absolute right-0 mt-2 w-52 bg-[#F5F2ED] border border-black/20 rounded-2xl shadow-xl p-2 z-20 text-xs text-[#1A1A1A] font-sans">
-                        <p className="font-bold text-[#1A1A1A]/60 px-3 py-1.5 uppercase text-[10px] tracking-widest">
-                          Sort Publications
+                      <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-20 text-xs text-slate-800 font-sans">
+                        <p className="font-bold text-slate-400 px-3 py-1.5 uppercase text-[10px] tracking-wider">
+                          Sort Options
                         </p>
                         <button
                           onClick={() => {
                             setSortBy('default');
                             setShowSortDropdown(false);
                           }}
-                          className={`w-full text-left px-3 py-2 rounded-xl hover:bg-[#EBE7E0] transition-colors ${
-                            sortBy === 'default' ? 'bg-[#EBE7E0] font-bold text-[#1A1A1A]' : ''
+                          className={`w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 transition-colors ${
+                            sortBy === 'default' ? 'bg-blue-50 text-blue-700 font-bold' : ''
                           }`}
                         >
                           Default Order
@@ -304,8 +366,8 @@ export default function App() {
                             setSortBy('citations');
                             setShowSortDropdown(false);
                           }}
-                          className={`w-full text-left px-3 py-2 rounded-xl hover:bg-[#EBE7E0] transition-colors ${
-                            sortBy === 'citations' ? 'bg-[#EBE7E0] font-bold text-[#1A1A1A]' : ''
+                          className={`w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 transition-colors ${
+                            sortBy === 'citations' ? 'bg-blue-50 text-blue-700 font-bold' : ''
                           }`}
                         >
                           Highest Citations
@@ -315,8 +377,8 @@ export default function App() {
                             setSortBy('year');
                             setShowSortDropdown(false);
                           }}
-                          className={`w-full text-left px-3 py-2 rounded-xl hover:bg-[#EBE7E0] transition-colors ${
-                            sortBy === 'year' ? 'bg-[#EBE7E0] font-bold text-[#1A1A1A]' : ''
+                          className={`w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 transition-colors ${
+                            sortBy === 'year' ? 'bg-blue-50 text-blue-700 font-bold' : ''
                           }`}
                         >
                           Newest Published
@@ -326,8 +388,8 @@ export default function App() {
                             setSortBy('title');
                             setShowSortDropdown(false);
                           }}
-                          className={`w-full text-left px-3 py-2 rounded-xl hover:bg-[#EBE7E0] transition-colors ${
-                            sortBy === 'title' ? 'bg-[#EBE7E0] font-bold text-[#1A1A1A]' : ''
+                          className={`w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 transition-colors ${
+                            sortBy === 'title' ? 'bg-blue-50 text-blue-700 font-bold' : ''
                           }`}
                         >
                           Title (A-Z)
@@ -338,46 +400,56 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Research Papers List (Academic Cards) */}
-              <div className="space-y-8 pb-20">
-                {filteredPapers.length === 0 ? (
-                  <div className="bg-white/90 border border-black/10 rounded-2xl p-12 text-center space-y-3">
-                    <span className="material-symbols-outlined text-4xl text-[#1A1A1A]/60">
-                      folder_open
-                    </span>
-                    <h3 className="font-serif font-bold italic text-lg text-[#1A1A1A]">
-                      No matching manuscripts found
-                    </h3>
-                    <p className="text-xs text-[#1A1A1A]/70 font-sans">
-                      Try clearing your search query or topic filter to view repository activity.
-                    </p>
-                    <button
-                      onClick={() => {
-                        setSearchQuery('');
-                        setSelectedTag('All');
-                        setSortBy('default');
-                      }}
-                      className="mt-2 px-5 py-2.5 bg-[#1A1A1A] text-[#F5F2ED] rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-black"
-                    >
-                      Reset Filters
-                    </button>
-                  </div>
-                ) : (
-                  filteredPapers.map((paper) => (
-                    <PaperCard
-                      key={paper.id}
-                      paper={paper}
-                      onSelectPaper={(p) => {
-                        setSelectedPaper(p);
-                        setActiveView('paper_detail');
-                      }}
-                      onToggleBookmark={handleToggleBookmark}
-                      onCitePaper={(p) => setCiteModalPaper(p)}
-                      onOpenPdf={(p) => setPdfModalPaper(p)}
-                    />
-                  ))
-                )}
-              </div>
+              {/* Loading Spinner or Empty State */}
+              {loadingPapers ? (
+                <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3 shadow-xs">
+                  <span className="material-symbols-outlined text-3xl animate-spin text-blue-600">
+                    sync
+                  </span>
+                  <p className="text-xs text-slate-600 font-sans font-bold">
+                    Loading research database...
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-6 pb-20">
+                  {filteredPapers.length === 0 ? (
+                    <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3 shadow-xs">
+                      <span className="material-symbols-outlined text-4xl text-slate-400">
+                        folder_open
+                      </span>
+                      <h3 className="font-bold text-base text-slate-800">
+                        No manuscripts found in database
+                      </h3>
+                      <p className="text-xs text-slate-500 font-sans">
+                        There are currently no papers matching your search query or stored in the database.
+                      </p>
+                      <button
+                        onClick={() => {
+                          setSearchQuery('');
+                          setSelectedTag('All');
+                          setSortBy('default');
+                          loadBackendData();
+                        }}
+                        className="mt-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold uppercase tracking-wider hover:bg-blue-700 cursor-pointer shadow-xs"
+                      >
+                        Refresh Database
+                      </button>
+                    </div>
+                  ) : (
+                    filteredPapers.map((paper) => (
+                      <PaperCard
+                        key={paper.id}
+                        paper={paper}
+                        onSelectPaper={(p) => {
+                          setSelectedPaper(p);
+                          setActiveView('paper_detail');
+                        }}
+                        onToggleBookmark={handleToggleBookmark}
+                      />
+                    ))
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -386,8 +458,6 @@ export default function App() {
             <PaperDetailView
               paper={selectedPaper}
               onBack={() => setActiveView('dashboard')}
-              onCitePaper={(p) => setCiteModalPaper(p)}
-              onOpenPdf={(p) => setPdfModalPaper(p)}
               onToggleBookmark={handleToggleBookmark}
             />
           )}
@@ -422,14 +492,6 @@ export default function App() {
           onClose={() => setShowNewResearchModal(false)}
           onAddPaper={handleAddPaper}
         />
-      )}
-
-      {citeModalPaper && (
-        <CiteModal paper={citeModalPaper} onClose={() => setCiteModalPaper(null)} />
-      )}
-
-      {pdfModalPaper && (
-        <PdfViewerModal paper={pdfModalPaper} onClose={() => setPdfModalPaper(null)} />
       )}
     </div>
   );

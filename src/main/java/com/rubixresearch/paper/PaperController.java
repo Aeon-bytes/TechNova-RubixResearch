@@ -59,19 +59,19 @@ public class PaperController {
     }
 
     @GetMapping("library/me")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAnyRole('STUDENT','STAFF','ADMIN')")
     public List<PaperResponseDTO> getMyLibrary() {
         return paperService.getCurrentUserLibrary();
     }
 
     @PostMapping("{paperId}/library")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAnyRole('STUDENT','STAFF','ADMIN')")
     public List<String> savePaperToLibrary(@PathVariable String paperId) {
         return paperService.savePaperToCurrentUserLibrary(paperId);
     }
 
     @DeleteMapping("{paperId}/library")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAnyRole('STUDENT','STAFF','ADMIN')")
     public List<String> removePaperFromLibrary(@PathVariable String paperId) {
         return paperService.removePaperFromCurrentUserLibrary(paperId);
     }
