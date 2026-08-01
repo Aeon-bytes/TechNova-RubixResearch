@@ -8,8 +8,9 @@ A full-stack research paper management system with a **Spring Boot** backend and
 - Java 21, Spring Boot 4.0.2
 - Spring Security + JWT authentication
 - MongoDB (Spring Data MongoDB)
+- Apache PDFBox 3.0.1 (PDF text extraction)
 - Lombok, Bean Validation
-- Spring Actuator + Micrometer (OTLP)
+- Spring Actuator + Micrometer (OTLP, Prometheus)
 
 **Frontend**
 - React 19, TypeScript, Vite
@@ -38,6 +39,10 @@ technova-rubixresearch/
 │   │   ├── UserController.java         # REST Controller
 │   │   ├── UserRepo.java
 │   │   └── UserService.java
+│   ├── pdf/
+│   │   ├── dto/                        # PdfExtractionResponse
+│   │   ├── PdfController.java          # POST /api/pdf/extract-text
+│   │   └── PdfTextExtractorService.java # Apache PDFBox text extraction
 │   ├── security/
 │   │   ├── JwtService.java
 │   │   ├── JwtAuthenticationFilter.java
@@ -50,9 +55,10 @@ technova-rubixresearch/
 │   │   ├── ApiError.java
 │   │   └── ResourceNotFoundException.java
 │   └── ResearchApplication.java
-├── Front-End/
+├── frontend/
 │   ├── src/
-│   │   ├── components/                 # UI components (PaperCard, SideNavBar, etc.)
+│   │   ├── api/                        # authApi.ts, paperApi.ts (Axios REST clients)
+│   │   ├── components/                 # UI components (PaperCard, SideNavBar, TopNavBar, PdfViewerModal, etc.)
 │   │   ├── data/mockData.ts
 │   │   ├── types.ts
 │   │   ├── App.tsx
@@ -80,6 +86,11 @@ technova-rubixresearch/
 | POST | `/register` | Public |
 | POST | `/login` | Public |
 
+### PDF Extractor — `/api/pdf`
+| Method | Path | Access |
+|--------|------|--------|
+| POST | `/extract-text` | Public / Authenticated |
+
 ### Papers — `/api/v1/papers`
 | Method | Path | Role |
 |--------|------|------|
@@ -104,18 +115,23 @@ technova-rubixresearch/
 | PATCH | `/{userId}/role` | ADMIN |
 | DELETE | `/{userId}` | ADMIN |
 
-## Setup
+## Setup & Running
 
 **Backend**
 ```bash
 ./mvnw spring-boot:run
 ```
-Requires `src/main/resources/application.properties` with MongoDB URI and JWT secret.
+*Note: Requires `src/main/resources/application.properties` configured with MongoDB connection details and JWT secret.*
+
+Run backend tests:
+```bash
+./mvnw test
+```
 
 **Frontend**
 ```bash
-cd Front-End
-cp .env.example .env  
+cd frontend
+cp .env.example .env
 npm install
 npm run dev
 ```
