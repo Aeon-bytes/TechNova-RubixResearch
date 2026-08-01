@@ -135,3 +135,12 @@ cp .env.example .env
 npm install
 npm run dev
 ```
+
+## Demo Video & Img
+
+<video src="demo/2026-08-01 15-52-48.mp4" controls="controls" style="max-width: 100%;">
+</video>
+
+<img src="demo/Screenshot_20260801_15322834.png" alt="App Screenshot" width="50%" align="center" />
+
+<img src="demo/Screenshot_20260801_15364214.png" alt="App Screenshot" width="50%" align="center" />
