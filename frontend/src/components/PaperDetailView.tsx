@@ -3,16 +3,24 @@ import { Paper } from '../types';
 
 interface PaperDetailViewProps {
   paper: Paper;
+  currentUserRole?: string;
   onBack: () => void;
   onToggleBookmark: (paperId: string) => void;
+  onUpdatePaperStatus?: (paperId: string, newStatus: string) => Promise<void>;
 }
 
 export const PaperDetailView: React.FC<PaperDetailViewProps> = ({
   paper,
+  currentUserRole,
   onBack,
   onToggleBookmark,
+  onUpdatePaperStatus,
 }) => {
   const [copiedShare, setCopiedShare] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const uRole = currentUserRole?.toUpperCase() || 'STUDENT';
+  const isStaffOrAdmin = uRole === 'STAFF' || uRole === 'ADMIN';
 
   const handleShare = () => {
     try {
@@ -21,6 +29,19 @@ export const PaperDetailView: React.FC<PaperDetailViewProps> = ({
       setTimeout(() => setCopiedShare(false), 2000);
     } catch (e) {
       console.error('Failed to copy URL:', e);
+    }
+  };
+
+  const handleStatusSelect = async (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const val = e.target.value;
+    if (!onUpdatePaperStatus) return;
+    setUpdatingStatus(true);
+    try {
+      await onUpdatePaperStatus(paper.id, val);
+    } catch (err) {
+      console.error('Status change error:', err);
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
@@ -173,9 +194,32 @@ export const PaperDetailView: React.FC<PaperDetailViewProps> = ({
 
               <div className="flex justify-between items-center border-b border-slate-100 pb-2">
                 <dt className="text-slate-500 font-medium">Status</dt>
-                <dd className="font-semibold text-slate-900 flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                  {paper.accessLevel}
+                <dd className="font-semibold text-slate-900">
+                  {isStaffOrAdmin && onUpdatePaperStatus ? (
+                    <div className="relative flex items-center">
+                      <select
+                        disabled={updatingStatus}
+                        value={paper.rawStatus || (paper.accessLevel === 'Peer Reviewed' ? 'APPROVED' : 'REJECTED')}
+                        onChange={handleStatusSelect}
+                        className="px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:ring-2 focus:ring-blue-500 cursor-pointer disabled:opacity-50"
+                      >
+                        <option value="APPROVED">APPROVED (Peer Reviewed)</option>
+                        <option value="PENDING">PENDING (Under Review)</option>
+                        <option value="CHANGES_REQUESTED">CHANGES REQUESTED</option>
+                        <option value="REJECTED">REJECTED (Restricted Access)</option>
+                      </select>
+                      {updatingStatus && (
+                        <span className="material-symbols-outlined text-xs animate-spin text-blue-600 ml-1">
+                          progress_activity
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="flex items-center gap-1">
+                      <span className={`w-2 h-2 rounded-full ${paper.accessLevel === 'Peer Reviewed' ? 'bg-emerald-500' : 'bg-amber-500'}`}></span>
+                      {paper.accessLevel}
+                    </span>
+                  )}
                 </dd>
               </div>
 

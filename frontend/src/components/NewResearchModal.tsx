@@ -1,51 +1,60 @@
 import React, { useState } from 'react';
 import { Paper } from '../types';
+import { createPaperApi, mapPaperDtoToFrontendPaper } from '../api/paperApi';
 
 interface NewResearchModalProps {
+  currentUserToken?: string;
   onClose: () => void;
   onAddPaper: (paper: Paper) => void;
 }
 
-export const NewResearchModal: React.FC<NewResearchModalProps> = ({ onClose, onAddPaper }) => {
+export const NewResearchModal: React.FC<NewResearchModalProps> = ({
+  currentUserToken,
+  onClose,
+  onAddPaper,
+}) => {
   const [title, setTitle] = useState('');
   const [authorsInput, setAuthorsInput] = useState('Dr. Elena Rostova, Marcus Chen');
   const [abstract, setAbstract] = useState('');
   const [tagsInput, setTagsInput] = useState('Quantum Computing, Physics');
   const [year, setYear] = useState<number>(2024);
   const [accessLevel, setAccessLevel] = useState<Paper['accessLevel']>('Peer Reviewed');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !abstract.trim()) return;
 
-    const authorNames = authorsInput.split(',').map((s) => s.trim()).filter(Boolean);
-    const authors = authorNames.map((name, i) => ({
-      name,
-      isBold: i === 0,
-    }));
+    setError(null);
+    setLoading(true);
 
-    const tags = tagsInput.split(',').map((t) => t.trim()).filter(Boolean);
+    try {
+      const tags = tagsInput.split(',').map((t) => t.trim()).filter(Boolean);
+      const statusValue = accessLevel === 'Restricted Access' ? 'REJECTED' : 'APPROVED';
 
-    const newPaper: Paper = {
-      id: `paper-${Date.now()}`,
-      title,
-      authors,
-      year: Number(year) || 2024,
-      datePublished: `June 15, ${year}`,
-      doi: `10.1038/rubix-${Math.floor(10000 + Math.random() * 90000)}`,
-      citations: 0,
-      pdfAvailable: true,
-      accessLevel,
-      pdfSize: '2.1 MB',
-      isBookmarked: false,
-      department: 'Department of Physics',
-      tags: tags.length > 0 ? tags : ['Physics'],
-      abstract,
-      introduction: `This newly uploaded research paper explores ${title}. Preliminary findings indicate significant statistical significance.`,
-    };
+      const createdDto = await createPaperApi(
+        {
+          title: title.trim(),
+          author: authorsInput.trim(),
+          abstracts: abstract.trim(),
+          keywords: tags.length > 0 ? tags : ['Physics'],
+          description: 'Department of Physics',
+          status: statusValue,
+          citations_count: 0,
+        },
+        currentUserToken
+      );
 
-    onAddPaper(newPaper);
-    onClose();
+      const newPaper = mapPaperDtoToFrontendPaper(createdDto);
+      onAddPaper(newPaper);
+      onClose();
+    } catch (err: any) {
+      console.error('Failed to create paper in database:', err);
+      setError(err?.message || 'Failed to save paper to database');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -53,7 +62,7 @@ export const NewResearchModal: React.FC<NewResearchModalProps> = ({ onClose, onA
       <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-6 shadow-xl relative animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto font-sans">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 text-sm font-bold"
+          className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 text-sm font-bold cursor-pointer"
         >
           ✕
         </button>
@@ -63,12 +72,19 @@ export const NewResearchModal: React.FC<NewResearchModalProps> = ({ onClose, onA
             note_add
           </span>
           <h3 className="font-extrabold text-xl text-slate-900">
-            Submit New Research
+            Submit New Research (Admin)
           </h3>
         </div>
         <p className="text-xs text-slate-500 mb-6 font-sans">
-          Add a manuscript to the Department of Physics repository.
+          Add a manuscript to the MongoDB repository database.
         </p>
+
+        {error && (
+          <div className="mb-4 p-3 bg-red-50 text-red-800 border border-red-200 rounded-lg flex items-center gap-2 font-bold text-xs">
+            <span className="material-symbols-outlined text-base text-red-600">error</span>
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs font-sans">
           <div>
@@ -125,10 +141,10 @@ export const NewResearchModal: React.FC<NewResearchModalProps> = ({ onClose, onA
               <select
                 value={accessLevel}
                 onChange={(e) => setAccessLevel(e.target.value as Paper['accessLevel'])}
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:ring-2 focus:ring-blue-500 cursor-pointer"
               >
-                <option value="Peer Reviewed">Peer Reviewed</option>
-                <option value="Restricted Access">Restricted Access</option>
+                <option value="Peer Reviewed">Peer Reviewed (APPROVED)</option>
+                <option value="Restricted Access">Restricted Access (REJECTED)</option>
               </select>
             </div>
           </div>
@@ -156,15 +172,23 @@ export const NewResearchModal: React.FC<NewResearchModalProps> = ({ onClose, onA
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-bold uppercase tracking-wider text-slate-700 hover:bg-slate-100"
+              className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-bold uppercase tracking-wider text-slate-700 hover:bg-slate-100 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold uppercase tracking-wider hover:bg-blue-700 transition-colors cursor-pointer"
+              disabled={loading}
+              className="px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold uppercase tracking-wider hover:bg-blue-700 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
             >
-              Add to Repository
+              {loading ? (
+                <>
+                  <span className="material-symbols-outlined text-base animate-spin">progress_activity</span>
+                  Saving to Database...
+                </>
+              ) : (
+                'Add to Repository'
+              )}
             </button>
           </div>
         </form>

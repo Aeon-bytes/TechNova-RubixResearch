@@ -25,6 +25,7 @@ export interface Paper {
   isBookmarked?: boolean;
   department: string;
   fullBody?: string;
+  rawStatus?: string;
 }
 
 export interface User {

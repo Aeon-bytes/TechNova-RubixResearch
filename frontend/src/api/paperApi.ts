@@ -37,6 +37,18 @@ export function mapPaperDtoToFrontendPaper(dto: PaperResponseDTO, savedPaperIds:
 
   const isSaved = savedPaperIds.includes(dto.paperId);
 
+  let displayAccessLevel: Paper['accessLevel'] = 'Peer Reviewed';
+  const rawStatus = dto.status?.toUpperCase() || 'APPROVED';
+  if (rawStatus === 'REJECTED') {
+    displayAccessLevel = 'Restricted Access';
+  } else if (rawStatus === 'PENDING') {
+    displayAccessLevel = 'Under Review' as any;
+  } else if (rawStatus === 'CHANGES_REQUESTED') {
+    displayAccessLevel = 'Changes Requested' as any;
+  } else {
+    displayAccessLevel = 'Peer Reviewed';
+  }
+
   return {
     id: dto.paperId,
     title: dto.title || 'Untitled Research Paper',
@@ -49,8 +61,9 @@ export function mapPaperDtoToFrontendPaper(dto: PaperResponseDTO, savedPaperIds:
     doi: `10.1038/rubix.${dto.paperId.slice(0, 8)}`,
     citations: dto.citationsCount || 0,
     pdfAvailable: false,
-    accessLevel: dto.status?.toUpperCase() === 'APPROVED' ? 'Peer Reviewed' : 'Restricted Access',
+    accessLevel: displayAccessLevel,
     isBookmarked: isSaved,
+    rawStatus: rawStatus,
   };
 }
 
@@ -230,6 +243,100 @@ export async function updateUserProfileApi(
   if (!res.ok) {
     const errorText = await res.text().catch(() => 'Failed to update user profile');
     throw new Error(errorText || 'Failed to update user profile');
+  }
+
+  return await res.json();
+}
+
+export async function createPaperApi(
+  payload: {
+    title: string;
+    author: string;
+    abstracts: string;
+    keywords: string[];
+    description: string;
+    status?: string;
+    citations_count?: number;
+  },
+  token?: string
+): Promise<PaperResponseDTO> {
+  const headers = getAuthHeaders(token);
+  let res: Response | null = null;
+
+  try {
+    res = await fetch(`${BACKEND_BASE}/api/v1/papers`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        ...payload,
+        status: payload.status || 'APPROVED',
+        citations_count: payload.citations_count || 0,
+      }),
+    });
+  } catch {
+    // Fallback
+  }
+
+  if (!res) {
+    try {
+      res = await fetch('/api/v1/papers', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          ...payload,
+          status: payload.status || 'APPROVED',
+          citations_count: payload.citations_count || 0,
+        }),
+      });
+    } catch (err) {
+      console.error('Create paper error:', err);
+      throw err;
+    }
+  }
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => 'Failed to create paper');
+    throw new Error(errText || 'Failed to create paper in database');
+  }
+
+  return await res.json();
+}
+
+export async function reviewPaperApi(
+  paperId: string,
+  decision: string,
+  comments: string = 'Status updated by reviewer',
+  token?: string
+): Promise<PaperResponseDTO> {
+  const headers = getAuthHeaders(token);
+  let res: Response | null = null;
+
+  try {
+    res = await fetch(`${BACKEND_BASE}/api/v1/papers/${paperId}/reviews`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ decision, comments }),
+    });
+  } catch {
+    // Fallback
+  }
+
+  if (!res) {
+    try {
+      res = await fetch(`/api/v1/papers/${paperId}/reviews`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ decision, comments }),
+      });
+    } catch (err) {
+      console.error('Review paper error:', err);
+      throw err;
+    }
+  }
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => 'Failed to review paper');
+    throw new Error(errText || 'Failed to update paper status');
   }
 
   return await res.json();

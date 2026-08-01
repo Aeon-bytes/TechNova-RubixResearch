@@ -23,6 +23,7 @@ import {
   removePaperFromLibraryApi,
   fetchTeamMembersApi,
   mapPaperDtoToFrontendPaper,
+  reviewPaperApi,
 } from './api/paperApi';
 
 export default function App() {
@@ -175,6 +176,22 @@ export default function App() {
       setPapers((prev) =>
         prev.map((p) => (p.id === paperId ? { ...p, isBookmarked: currentlySaved } : p))
       );
+    }
+  };
+
+  // Status Change handler for STAFF and ADMIN
+  const handleUpdatePaperStatus = async (paperId: string, newStatus: string) => {
+    try {
+      const updatedDto = await reviewPaperApi(paperId, newStatus, `Status updated to ${newStatus}`, currentUser?.token);
+      const savedIds = papers.filter((p) => p.isBookmarked).map((p) => p.id);
+      const updatedPaper = mapPaperDtoToFrontendPaper(updatedDto, savedIds);
+
+      setPapers((prev) => prev.map((p) => (p.id === paperId ? updatedPaper : p)));
+      if (selectedPaper && selectedPaper.id === paperId) {
+        setSelectedPaper(updatedPaper);
+      }
+    } catch (err) {
+      console.error('Failed to update paper status in database:', err);
     }
   };
 
@@ -530,8 +547,10 @@ export default function App() {
           {activeView === 'paper_detail' && selectedPaper && (
             <PaperDetailView
               paper={selectedPaper}
+              currentUserRole={currentUser?.role}
               onBack={() => setActiveView('dashboard')}
               onToggleBookmark={handleToggleBookmark}
+              onUpdatePaperStatus={handleUpdatePaperStatus}
             />
           )}
 
@@ -558,8 +577,9 @@ export default function App() {
       </div>
 
       {/* MODALS */}
-      {showNewResearchModal && (
+      {showNewResearchModal && isAdmin && (
         <NewResearchModal
+          currentUserToken={currentUser?.token}
           onClose={() => setShowNewResearchModal(false)}
           onAddPaper={handleAddPaper}
         />
